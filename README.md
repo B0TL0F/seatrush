@@ -44,3 +44,21 @@ python -m venv .venv && .venv/Scripts/pip install -r tests/requirements.txt   # 
 ## Limits (on purpose, for a lab)
 No user accounts and no real payments. A booking is found by its random ID.
 The Service Bus code path can only be exercised in Azure.
+
+## Continue on another computer
+
+```bash
+git clone https://github.com/B0TL0F/seatrush.git
+cd seatrush
+cp seatrush.env.example ~/seatrush.env      # then set SFX (see PROGRESS.md)
+echo 'source ~/seatrush.env' >> ~/.bashrc
+```
+
+1. Install the tools in Phase 1.1 of `docs/SeatRush Azure Setup Guide.pdf`, then run `az login`.
+2. Read `PROGRESS.md` to see which phase is next.
+3. Once the cluster exists: `az aks get-credentials -g $RG -n $AKS` and `kubelogin convert-kubeconfig -l azurecli`.
+4. If your public IP changed, add the new one to the Key Vault firewall (Portal > Key vault > Networking).
+
+Azure resources and secrets stay in Azure; nothing needs copying from the old computer.
+
+Rebuild the documents: `python docs/diagrams/generate.py` (needs draw.io desktop) and `python docs/guide/build.py` (`pip install reportlab`).
