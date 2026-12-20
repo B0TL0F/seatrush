@@ -1,11 +1,11 @@
 # Where the build is
 
-**Current phase: 1 (Prepare your PC and subscription)**, not finished yet.
+**Current phase: 2 (Entra ID: groups and a test user)**, not finished yet.
 
 | Value | Yours |
 |---|---|
-| Suffix | |
-| Phases done | none |
+| Suffix | sm26 |
+| Phases done | 1 |
 | Notes (sizes or names that differ from the guide) | |
 
 Update this file after each phase and push it, so any computer knows where you are. Never write passwords here.

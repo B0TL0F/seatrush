@@ -50,7 +50,7 @@ docker version --format '{{.Server.Version}}'     # Docker Desktop must be runni
          ".ManagedIdentity.", "After a few minutes each shows <b>Registered</b>."),
     ])
     steps("1.5 Check South India has room", [
-        ("Portal: search <b>Quotas</b> &gt; <b>Compute</b>. Filter region South India and search DALSv6.",
+        ("Portal: search <b>Quotas</b> &gt; <b>Compute</b>. Filter region South India and search DALv6 (the family that D2als_v6 belongs to).",
          "You need a limit of at least 6 vCPUs (3 nodes x 2). If it is lower, request an increase on this page."),
         ("The database size (B1ms) and node size (D2als_v6) are confirmed in the create screens of Phases 6 and 9.",
          "If a size is greyed out there, tell Claude."),
