@@ -59,6 +59,9 @@ echo 'source ~/seatrush.env' >> ~/.bashrc
 3. Once the cluster exists: `az aks get-credentials -g $RG -n $AKS` and `kubelogin convert-kubeconfig -l azurecli`.
 4. If your public IP changed, add the new one to the Key Vault firewall (Portal > Key vault > Networking).
 
+`seatrush.env` also needs the three group IDs, for example:
+`az ad group show -g grp-seatrush-admins --query id -o tsv` (likewise `-developers` and `-readers`).
+
 Azure resources and secrets stay in Azure; nothing needs copying from the old computer.
 
 Rebuild the documents: `python docs/diagrams/generate.py` (needs draw.io desktop) and `python docs/guide/build.py` (`pip install reportlab`).

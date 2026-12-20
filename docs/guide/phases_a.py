@@ -366,9 +366,8 @@ def phase9():
          "assignment</b> &gt; <b>Network Contributor</b> &gt; Managed identity &gt; id-aks-seatrush.",
          "AKS needs it to place nodes and load balancers in your subnet."),
     ])
-    warn("Azure changes the create wizard often, so a setting may sit on a different tab than written here. Use the table to "
-         "know what each one must be. If you cannot find one, create the cluster anyway and tell Claude; most can be switched "
-         "on afterwards.")
+    warn("Azure changes the create wizard often, so a setting may sit on a different tab, or not be offered at all. "
+         "Create the cluster anyway; step 9.4 switches on what is missing.")
     p("Portal: <b>Kubernetes services</b> &gt; <b>Create</b> &gt; <b>Kubernetes cluster</b> (choose AKS Standard, not Automatic).")
     table([["Tab", "Set", "What it does"],
            ["Basics", "<b>rg-seatrush-landingzone</b>, name aks-seatrush, South India, preset Dev/Test, pricing tier Free",
@@ -380,15 +379,15 @@ def phase9():
             "This is the <b>cluster autoscaler</b>."],
            ["Networking", "Azure CNI Overlay; bring your own VNet: vnet-seatrush / snet-aks",
             "Nodes use the subnet; pods get their own range."],
-           ["Networking", "Pod CIDR 10.244.0.0/16, service CIDR 10.0.0.0/16, DNS IP 10.0.0.10, network policy Calico",
-            "Ranges must not overlap the VNet."],
-           ["Networking", "Enable <b>application routing</b>", "Managed NGINX ingress with a public IP."],
+           ["Networking", "Service CIDR 10.0.0.0/16, DNS IP 10.0.0.10, network policy Calico. Pod CIDR 10.244.0.0/16 is the "
+            "default and may have no box.", "Ranges must not overlap the VNet."],
+           ["Networking (if shown)", "Enable <b>application routing</b>", "Managed NGINX ingress with a public IP. Else step 9.4."],
            ["Integrations", "Container registry: acrseatrush&lt;sfx&gt;", "Lets the nodes pull your images (AcrPull)."],
-           ["Monitoring", "Container logs on, workspace log-seatrush-&lt;sfx&gt;", "Pod logs are kept."],
+           ["Monitoring (if shown)", "Container logs on, workspace log-seatrush-&lt;sfx&gt;", "Pod logs are kept. Else step 9.4."],
            ["Security", "Enable <b>OIDC</b> and <b>Workload Identity</b>", "Pods can get Azure access without passwords."],
            ["Security / Advanced", "Enable <b>Secret Store CSI driver</b>", "Mounts Key Vault secrets as files."],
-           ["Advanced", "Enable <b>KEDA</b>", "Queue-based scaling (Phase 17)."],
-           ["Identity (if shown)", "User-assigned: id-aks-seatrush", "If it is not offered, keep the default and tell Claude."]],
+           ["Advanced (if shown)", "Enable <b>KEDA</b>", "Queue-based scaling (Phase 17). Else step 9.4."],
+           ["Identity (if shown)", "User-assigned: id-aks-seatrush", "If it is not offered, keep the default."]],
           [.17, .45, .38])
     steps("9.2 Create", [("<b>Review + create</b> &gt; <b>Create</b>. It takes 5-10 minutes.", "")])
     steps("9.3 Give the admins group cluster admin", [
@@ -396,7 +395,21 @@ def phase9():
          "Cluster Admin</b> &gt; Members: grp-seatrush-admins.",
          "Even a subscription Owner cannot use kubectl until this data-plane role is given."),
     ])
-    steps("9.4 Connect from the terminal", [
+    steps("9.4 Turn on what the wizard did not offer", [
+        ("Container logs: cluster &gt; <b>Monitoring</b> &gt; <b>Insights</b> &gt; <b>Configure monitoring</b> &gt; Container logs, "
+         "workspace log-seatrush-&lt;sfx&gt;.", "Pod logs go to your workspace."),
+        ("KEDA: cluster &gt; <b>Application scaling</b> &gt; <b>Enable KEDA</b>. No scaling rule yet.", "The rule comes in Phase 17."),
+        ("Application routing: cluster &gt; <b>Settings</b> &gt; <b>Networking</b> &gt; Application routing &gt; enable.",
+         "Managed NGINX ingress."),
+        ("Change one at a time. If you cannot find a menu, use the command for it below (in Git Bash).", ""),
+    ])
+    code("""
+WS=$(az monitor log-analytics workspace show -g $RG_SHARED -n $LOG --query id -o tsv)
+az aks enable-addons -g $RG -n $AKS -a monitoring --workspace-resource-id "$WS" -o none
+az aks update -g $RG -n $AKS --enable-keda -o none
+az aks approuting enable -g $RG -n $AKS -o none
+""")
+    steps("9.5 Connect from the terminal", [
         ("Cluster &gt; <b>Overview</b> &gt; <b>Connect</b> shows the command. Run the commands below in Git Bash.",
          "kubectl is the only way to work inside the cluster from your PC."),
     ])
@@ -405,7 +418,7 @@ az aks get-credentials -g $RG -n $AKS --overwrite-existing
 kubelogin convert-kubeconfig -l azurecli
 kubectl get nodes -o wide
 """)
-    steps("9.5 Look at what AKS made", [
+    steps("9.6 Look at what AKS made", [
         ("Open <b>MC_rg-seatrush-landingzone_aks-seatrush_southindia</b>.",
          "Node VM scale set, disks, load balancer, public IP. Look, but never change it by hand."),
         ("Cluster &gt; <b>Services and ingresses</b> &gt; service <b>nginx</b> (namespace app-routing-system): note the "

@@ -2,6 +2,8 @@
 
 **Current phase: 9 (AKS cluster)**, not finished yet.
 
+Cluster `aks-seatrush` is created and KEDA is on. Left to do: Container logs and application routing (step 9.4), then 9.5 and 9.6.
+
 | Value | Yours |
 |---|---|
 | Suffix | sm26 |
