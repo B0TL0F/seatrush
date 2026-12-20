@@ -298,7 +298,7 @@ def phase7():
         ("Portal: <b>Service Bus</b> &gt; <b>Create</b>. <b>rg-seatrush-landingzone</b>, namespace <b>sb-seatrush-&lt;sfx&gt;</b>, "
          "South India, pricing tier <b>Standard</b>.", "Basic has no topics and fewer features; Standard is the usual "
          "choice. Premium (VNet isolation) costs far more."),
-        ("After creation: <b>Settings</b> &gt; <b>Local Authentication</b> &gt; <b>Disabled</b> &gt; Save.",
+        ("After creation: the namespace <b>Overview</b> page &gt; <b>Local Authentication: Enabled</b> &gt; choose <b>Disabled</b> &gt; Save. If you cannot find it: <font face='Courier'>az servicebus namespace update -g $RG -n $SB --disable-local-auth true</font>.",
          "Turns off shared access keys (SAS). Now nobody can use a connection string; every caller needs an Entra "
          "identity and a role."),
     ])
