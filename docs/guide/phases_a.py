@@ -267,7 +267,7 @@ def phase6():
         ("Authentication: <b>PostgreSQL authentication only</b>. Admin <b>seatrushadmin</b>, a long password you "
          "generate. Keep it in a local file for now; Phase 8 moves it to Key Vault.",
          "The only password in the whole system."),
-        ("<b>Networking</b>: <b>Private access (VNet Integration)</b>. VNet vnet-seatrush, subnet <b>snet-pg</b>. "
+        ("<b>Networking</b>: <b>Private access (VNet Integration)</b>. VNet vnet-seatrush (it is in rg-seatrush-shared), subnet <b>snet-pg</b>. "
          "Private DNS zone: create new (the default name).",
          "No public address exists at all. Nothing on the internet can even try to connect."),
         ("<b>Review + create</b>. It takes 5-15 minutes.", ""),
