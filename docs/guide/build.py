@@ -9,7 +9,7 @@ import phases  # noqa: E402
 
 OUT = os.path.join(DOCS, "SeatRush Azure Setup Guide.pdf")
 
-CURRENT_PHASE = 3  # the guide holds phases 1..this one; raise it when a phase is done
+CURRENT_PHASE = 4  # the guide holds phases 1..this one; raise it when a phase is done
 
 PHASES = [
     (1, "Prepare your PC and subscription", "Free"),

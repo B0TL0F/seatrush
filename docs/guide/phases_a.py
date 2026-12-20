@@ -167,7 +167,7 @@ def phase3():
         ("Again: <b>rg-seatrush-landingzone</b>, tags app=seatrush, layer=landingzone.", ""),
         ("Again: <b>rg-seatrush-sandbox</b>, tags app=seatrush, layer=sandbox.", ""),
     ])
-    steps("3.3 Allow only South India (Azure Policy)", [
+    steps("3.3 Allow only South India (Azure Policy, optional)", [
         ("Portal: <b>Policy</b> &gt; <b>Assignments</b> &gt; <b>Assign policy</b>. Scope: your subscription. "
          "Policy definition: search <b>Allowed locations</b> (built-in).",
          "A policy is a rule Azure checks on every create and change."),
@@ -203,7 +203,7 @@ def phase3():
     checks([("az group list --query \"[?tags.app=='seatrush'].{name:name, layer:tags.layer}\" -o table",
              "the three groups with their layer tag"),
             ("az policy assignment list --query \"[].displayName\" -o tsv", "both Allowed locations assignments"),
-            ("az network vnet subnet list -g $RG_SHARED --vnet-name $VNET --query \"[].{name:name, range:addressPrefix, "
+            ("az network vnet subnet list -g $RG_SHARED --vnet-name $VNET --query \"[].{name:name, range:addressPrefixes[0], "
              "delegation:delegations[0].serviceName, endpoint:serviceEndpoints[0].service}\" -o table",
              "snet-aks 10.30.0.0/22 with Microsoft.KeyVault; snet-pg 10.30.4.0/28 delegated to PostgreSQL")])
     say("With one subscription I followed landing-zone principles: shared network, registry and logging in one resource "
