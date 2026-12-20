@@ -362,8 +362,8 @@ def phase9():
     steps("9.1 The cluster identity", [
         ("<b>Managed Identities</b> &gt; <b>Create</b>: <b>rg-seatrush-landingzone</b>, South India, name <b>id-aks-seatrush</b>.",
          "The identity AKS uses to manage Azure resources for you."),
-        ("<b>Virtual networks</b> &gt; vnet-seatrush &gt; <b>Subnets</b> &gt; snet-aks &gt; <b>Manage users</b> (or the "
-         "VNet's <b>Access control (IAM)</b>) &gt; add <b>Network Contributor</b> to id-aks-seatrush.",
+        ("<b>Virtual networks</b> &gt; vnet-seatrush (in rg-seatrush-shared) &gt; <b>Access control (IAM)</b> &gt; <b>Add role "
+         "assignment</b> &gt; <b>Network Contributor</b> &gt; Managed identity &gt; id-aks-seatrush.",
          "AKS needs it to place nodes and load balancers in your subnet."),
     ])
     warn("Azure changes the create wizard often, so a setting may sit on a different tab than written here. Use the table to "
