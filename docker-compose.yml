@@ -1,0 +1,54 @@
+# Your PC only. The password is a throwaway value. In Azure the queue is Service Bus and the
+# password comes from Key Vault.
+x-env: &env
+  DB_HOST: db
+  DB_NAME: seatrush
+  DB_USER: seatrush
+  DB_PASSWORD: local-only-password
+  DB_SSLMODE: disable
+  QUEUE_BACKEND: postgres
+
+x-app: &app
+  environment: *env
+  depends_on:
+    db: {condition: service_healthy}
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: seatrush
+      POSTGRES_PASSWORD: local-only-password
+      POSTGRES_DB: seatrush
+    ports: ["127.0.0.1:5433:5432"]   # for the tests
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "seatrush", "-d", "seatrush"]
+      interval: 3s
+      retries: 30
+
+  event-api:
+    <<: *app
+    build: {context: ./services, args: {SERVICE: event_api}}
+  booking-api:
+    <<: *app
+    build: {context: ./services, args: {SERVICE: booking_api}}
+    environment:
+      <<: *env
+      HOLD_SECONDS: ${HOLD_SECONDS:-300}
+  payment-worker:
+    <<: *app
+    build: {context: ./services, args: {SERVICE: payment_worker}}
+    environment:
+      <<: *env
+      PAYMENT_DELAY_SECONDS: ${PAYMENT_DELAY_SECONDS:-1}
+      PAYMENT_FAIL_RATE: ${PAYMENT_FAIL_RATE:-0.05}
+  ticket-worker:
+    <<: *app
+    build: {context: ./services, args: {SERVICE: ticket_worker}}
+
+  web:
+    build: ./web
+    ports: ["127.0.0.1:8090:8080"]
+    depends_on: [event-api, booking-api]
+    restart: unless-stopped

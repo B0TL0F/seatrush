@@ -1,0 +1,19 @@
+body { margin: 0; font-family: system-ui, sans-serif; background: #12141c; color: #eef; }
+[hidden] { display: none !important; }
+header { padding: .8rem 1.2rem; background: #1b1e2b; }
+header a { color: #ff5a7a; font-weight: 700; font-size: 1.3rem; text-decoration: none; }
+main { max-width: 1000px; margin: 0 auto; padding: 1rem; }
+.cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.card { background: #1b1e2b; border-radius: 10px; padding: 1rem; cursor: pointer; border: 1px solid #2c3042; text-align: left; color: inherit; font: inherit; }
+.card:hover { border-color: #ff5a7a; }
+.stage { text-align: center; background: #2c3042; border-radius: 6px; margin-bottom: 1rem; padding: .3rem; letter-spacing: .3em; }
+#seats { overflow-x: auto; }
+.row { display: flex; gap: 3px; margin-bottom: 3px; width: max-content; margin-inline: auto; }
+.seat { width: 30px; height: 28px; padding: 0; border: 0; border-radius: 5px; font-size: .65rem; cursor: pointer; }
+.seat:disabled { cursor: default; }
+.free { background: #3ecf8e; } .held { background: #f5b942; } .sold { background: #5b5f73; }
+.picked { outline: 3px solid #ff5a7a; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-left: 1rem; }
+#checkout { position: sticky; bottom: 0; margin-top: 1rem; background: #1b1e2b; border: 1px solid #ff5a7a; border-radius: 10px; padding: .5rem 1rem; }
+input, #hold button, #pay { font: inherit; padding: .5rem .8rem; border-radius: 6px; border: 0; }
+#hold button, #pay { background: #ff5a7a; color: #fff; cursor: pointer; }

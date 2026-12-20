@@ -1,0 +1,2 @@
+-r ../services/requirements.txt
+pytest>=8

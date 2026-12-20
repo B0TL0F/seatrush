@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SeatRush</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><a href="#">SeatRush</a></header>
+  <main>
+    <section id="events" class="cards"></section>
+
+    <section id="hall" hidden>
+      <h1 id="title"></h1>
+      <p class="legend"><i class="free"></i> free <i class="held"></i> held <i class="sold"></i> sold</p>
+      <div class="stage">STAGE</div>
+      <div id="seats"></div>
+    </section>
+
+    <section id="checkout" hidden>
+      <h2 id="seatname"></h2>
+      <form id="hold">
+        <input name="customer" placeholder="Your name" required maxlength="80">
+        <button>Hold this seat</button>
+      </form>
+      <button id="pay" hidden>Pay now</button>
+      <p id="status" role="status"></p>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
