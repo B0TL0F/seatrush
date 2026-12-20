@@ -14,7 +14,7 @@ CURRENT_PHASE = 3  # the guide holds phases 1..this one; raise it when a phase i
 PHASES = [
     (1, "Prepare your PC and subscription", "Free"),
     (2, "Entra ID: groups and a test user", "Free"),
-    (3, "Resource group and network", "Free"),
+    (3, "Resource groups, policy and network", "Free"),
     (4, "Log Analytics workspace", "Pennies"),
     (5, "Container registry", "Small"),
     (6, "PostgreSQL, private access only", "Starts real cost"),
@@ -108,7 +108,9 @@ def architecture():
     h2("What lives where")
     table([["Place", "What is in it"],
            ["Entra ID (your tenant)", "Groups, test user, the GitHub app registration. People and apps, not resources."],
-           ["Subscription, rg-seatrush", "Everything you pay for: network, registry, database, Service Bus, Key Vault, logs, AKS."],
+           ["rg-seatrush-shared", "Shared platform: VNet and subnets, container registry, Log Analytics."],
+           ["rg-seatrush-landingzone", "The workload: AKS, PostgreSQL, Service Bus, Key Vault, identities."],
+           ["rg-seatrush-sandbox", "Experiments you can delete at any time."],
            ["vnet-seatrush", "Two subnets: snet-aks for the cluster, snet-pg for the database."],
            ["MC_ resource group", "Made by AKS itself: node VMs, disks, load balancer, public IP. Never change it by hand."],
            ["GitHub", "Code, Helm chart, workflows, environments with approval."],
@@ -140,7 +142,8 @@ def decisions():
              "Must not put two scalers on one deployment."],
             ["One cluster, two namespaces", "Cheap and enough to show environment separation and access rules.",
              "A real company would usually give prod its own cluster."],
-            ["One resource group", "Simple to see and to delete.", "No per-environment Azure permissions."],
+            ["Shared, landing zone and sandbox resource groups", "Landing-zone principles inside one subscription: the shared platform outlives the workload, and each group has its own permissions and costs.", "Real landing zones use separate subscriptions and management groups; with one subscription, resource groups are the boundary."],
+            ["Azure Policy: South India only", "Mistakes in region are refused, not just noticed.", "None."],
             ["Portal first, Terraform last", "You learn what each setting does before writing it as code.", "Slower first build."]]
     table(rows, [.27, .45, .28])
 
@@ -164,7 +167,8 @@ def names():
     table([["What", "Name", "Phase"],
            ["Entra groups", "grp-seatrush-admins, grp-seatrush-developers, grp-seatrush-readers", "2"],
            ["Test user", "seatrush.dev@&lt;your tenant domain&gt;", "2"],
-           ["Resource group", "rg-seatrush", "3"],
+           ["Resource groups", "rg-seatrush-shared, rg-seatrush-landingzone, rg-seatrush-sandbox", "3"],
+           ["Policy assignments", "allowed-locations-southindia (+ the resource-group version)", "3"],
            ["Virtual network", "vnet-seatrush 10.30.0.0/16", "3"],
            ["Subnets", "snet-aks 10.30.0.0/22, snet-pg 10.30.4.0/28", "3"],
            ["Log Analytics", "log-seatrush-&lt;sfx&gt;", "4"],

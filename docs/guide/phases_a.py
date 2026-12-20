@@ -68,7 +68,9 @@ docker version --format '{{.Server.Version}}'     # Docker Desktop must be runni
 cat > ~/seatrush.env <<'EOF'
 export SFX=sm26                      # <- your suffix
 export LOC=southindia
-export RG=rg-seatrush
+export RG_SHARED=rg-seatrush-shared         # VNet, registry, logs
+export RG=rg-seatrush-landingzone           # the workload
+export RG_SANDBOX=rg-seatrush-sandbox
 export VNET=vnet-seatrush
 export LOG=log-seatrush-$SFX
 export ACR=acrseatrush$SFX
@@ -139,18 +141,44 @@ def phase2():
 
 
 def phase3():
-    phase(3, "Resource group and network",
-          "the folder that holds everything (resource group) and a private network with one subnet for the cluster "
-          "and one for the database.",
-          "25 minutes. Free.",
-          "how to plan address ranges (CIDR) so nothing overlaps, what a <b>delegated</b> subnet is, and what a "
-          "<b>service endpoint</b> does.")
-    steps("3.1 Resource group", [
-        ("Portal: <b>Resource groups</b> &gt; <b>Create</b>. Name <b>rg-seatrush</b>, region <b>South India</b>. "
-         "Tags: <b>app=seatrush</b>, <b>owner=&lt;your name&gt;</b>.",
-         "A resource group is a folder. Deleting it deletes everything inside (that is Phase 20). Tags help you find costs."),
+    phase(3, "Resource groups, policy and network",
+          "a small landing-zone layout inside your one subscription, a policy that keeps everything in South India, and "
+          "a private network with one subnet for the cluster and one for the database.",
+          "35 minutes. Free.",
+          "how to separate shared platform resources from the workload with resource groups, what Azure Policy does, "
+          "how to plan address ranges (CIDR), what a <b>delegated</b> subnet is, and what a <b>service endpoint</b> does.")
+    h2("3.1 The layout")
+    table([["Resource group", "Role", "What goes in it"],
+           ["rg-seatrush-shared", "Shared platform (connectivity + shared services)",
+            "VNet and subnets, container registry, Log Analytics"],
+           ["rg-seatrush-landingzone", "Landing zone: where the workload lands",
+            "AKS, PostgreSQL, Service Bus, Key Vault, managed identities"],
+           ["rg-seatrush-sandbox", "Sandbox: try things, delete freely", "nothing permanent"],
+           ["MC_rg-seatrush-landingzone_...", "Made by AKS in Phase 9", "node VMs, disks, load balancer"]],
+          [.3, .32, .38])
+    why("with one subscription, resource groups are the boundary you have. Each group can get its own permissions, its "
+        "own cost view, and its own lifetime: you can delete the landing zone and rebuild it without losing the registry, "
+        "logs or network. In a company, the shared part is usually a separate platform subscription and each workload gets "
+        "its own landing-zone subscription; the idea is the same.")
+    steps("3.2 Create the three resource groups", [
+        ("Portal: <b>Resource groups</b> &gt; <b>Create</b>. Name <b>rg-seatrush-shared</b>, region <b>South India</b>. "
+         "<b>Tags</b> tab: <b>app=seatrush</b>, <b>layer=shared</b>.",
+         "A resource group is a folder. Tags let you filter costs and resources."),
+        ("Again: <b>rg-seatrush-landingzone</b>, tags app=seatrush, layer=landingzone.", ""),
+        ("Again: <b>rg-seatrush-sandbox</b>, tags app=seatrush, layer=sandbox.", ""),
     ])
-    h2("3.2 Plan the addresses first")
+    steps("3.3 Allow only South India (Azure Policy)", [
+        ("Portal: <b>Policy</b> &gt; <b>Assignments</b> &gt; <b>Assign policy</b>. Scope: your subscription. "
+         "Policy definition: search <b>Allowed locations</b> (built-in).",
+         "A policy is a rule Azure checks on every create and change."),
+        ("<b>Parameters</b> tab: untick \"Only show parameters that need input\", Allowed locations: <b>South India</b>. "
+         "Assignment name <b>allowed-locations-southindia</b>. <b>Review + create</b>.",
+         "Anything created in another region is refused. Global things (such as private DNS zones) are not affected."),
+        ("Repeat with the built-in <b>Allowed locations for resource groups</b>, also South India.",
+         "Resource groups are covered by their own rule."),
+    ])
+    warn("a new policy can take up to 30 minutes to start working. It does not slow you down: just carry on.")
+    h2("3.4 Plan the addresses first")
     table([["Range", "Used for", "Size"],
            ["10.30.0.0/16", "vnet-seatrush (the whole network)", "65,536 addresses"],
            ["10.30.0.0/22", "snet-aks: the nodes", "1,024 (nodes only, thanks to CNI Overlay)"],
@@ -160,8 +188,8 @@ def phase3():
           [.22, .5, .28])
     why("/16, /22 and /28 say how many leading bits are fixed. Fewer fixed bits = a bigger range. The pod and service "
         "ranges live only inside the cluster, but they still must not overlap the VNet, or traffic gets confused.")
-    steps("3.3 Virtual network and subnets", [
-        ("Portal: <b>Virtual networks</b> &gt; <b>Create</b>. Resource group rg-seatrush, name <b>vnet-seatrush</b>, "
+    steps("3.5 Virtual network and subnets", [
+        ("Portal: <b>Virtual networks</b> &gt; <b>Create</b>. Resource group <b>rg-seatrush-shared</b>, name <b>vnet-seatrush</b>, "
          "South India.", ""),
         ("<b>Security</b> tab: leave Bastion, Firewall and DDoS <b>off</b>.", "Each costs money and is not needed here."),
         ("<b>IP addresses</b> tab: address space <b>10.30.0.0/16</b>. Delete the default subnet. Add subnet "
@@ -172,11 +200,16 @@ def phase3():
          "Delegation hands the subnet to PostgreSQL. Nothing else can be placed in it."),
         ("<b>Review + create</b> &gt; <b>Create</b>.", ""),
     ])
-    checks([("az network vnet subnet list -g $RG --vnet-name $VNET --query \"[].{name:name, range:addressPrefix, "
+    checks([("az group list --query \"[?tags.app=='seatrush'].{name:name, layer:tags.layer}\" -o table",
+             "the three groups with their layer tag"),
+            ("az policy assignment list --query \"[].displayName\" -o tsv", "both Allowed locations assignments"),
+            ("az network vnet subnet list -g $RG_SHARED --vnet-name $VNET --query \"[].{name:name, range:addressPrefix, "
              "delegation:delegations[0].serviceName, endpoint:serviceEndpoints[0].service}\" -o table",
              "snet-aks 10.30.0.0/22 with Microsoft.KeyVault; snet-pg 10.30.4.0/28 delegated to PostgreSQL")])
+    say("With one subscription I followed landing-zone principles: shared network, registry and logging in one resource "
+        "group, the workload in a landing-zone group, a sandbox for experiments, and Azure Policy to restrict regions.")
     say("I plan VNet, pod and service CIDRs up front so they never overlap, and use CNI Overlay so pods do not use VNet addresses.")
-    done("both subnets show the right range, delegation and endpoint.")
+    done("the three groups and the two policies exist, and both subnets show the right range, delegation and endpoint.")
 
 
 def phase4():
@@ -184,16 +217,16 @@ def phase4():
           "a place where container logs are kept and searched.", "15 minutes. A few rupees a month.",
           "why logs must leave the pod (a deleted pod takes its logs with it) and how to ask questions with KQL.")
     steps("4.1 Create the workspace", [
-        ("Portal: <b>Log Analytics workspaces</b> &gt; <b>Create</b>. rg-seatrush, name <b>log-seatrush-&lt;sfx&gt;</b>, "
+        ("Portal: <b>Log Analytics workspaces</b> &gt; <b>Create</b>. <b>rg-seatrush-shared</b>, name <b>log-seatrush-&lt;sfx&gt;</b>, "
          "South India.", "Container insights (Phase 9) sends pod logs here."),
         ("After it is created: <b>Usage and estimated costs</b> &gt; <b>Daily cap</b> &gt; On, <b>1 GB</b>. "
          "<b>Data retention</b>: 30 days.", "A noisy pod cannot run up your bill."),
     ])
     warn("\"A workspace with this name was deleted in the last 14 days\" means the name is held in soft-delete. "
          "Pick another suffix, or release the name: "
-         "<font face='Courier'>az monitor log-analytics workspace delete -g $RG -n $LOG --force true --yes</font> "
+         "<font face='Courier'>az monitor log-analytics workspace delete -g $RG_SHARED -n $LOG --force true --yes</font> "
          "(only for your own old workspace).")
-    checks([("az monitor log-analytics workspace show -g $RG -n $LOG --query \"{name:name, days:retentionInDays, "
+    checks([("az monitor log-analytics workspace show -g $RG_SHARED -n $LOG --query \"{name:name, days:retentionInDays, "
              "cap:workspaceCapping.dailyQuotaGb}\" -o table", "30 days, cap 1"),
             ("Portal: the workspace &gt; <b>Logs</b> &gt; run <font face='Courier'>print now()</font>",
              "one row with the current time")])
@@ -206,7 +239,7 @@ def phase5():
           "why the registry has no password: the cluster pulls with its own identity (AcrPull) and the pipeline "
           "pushes with its own (AcrPush).")
     steps("5.1 Create the registry", [
-        ("Portal: <b>Container registries</b> &gt; <b>Create</b>. rg-seatrush, name <b>acrseatrush&lt;sfx&gt;</b>, "
+        ("Portal: <b>Container registries</b> &gt; <b>Create</b>. <b>rg-seatrush-shared</b>, name <b>acrseatrush&lt;sfx&gt;</b>, "
          "South India, pricing plan <b>Basic</b>.", "Basic is enough for a lab."),
         ("After creation: <b>Settings</b> &gt; <b>Access keys</b>: <b>Admin user</b> must be <b>off</b>.",
          "The admin user is one shared password for the whole registry. We use roles instead."),
@@ -227,7 +260,7 @@ def phase6():
           "how <b>private access</b> works: the server gets an address inside snet-pg and a <b>private DNS zone</b> "
           "makes its name resolve to that address inside the VNet only.")
     steps("6.1 Create the server", [
-        ("Portal: <b>Azure Database for PostgreSQL flexible servers</b> &gt; <b>Create</b>. rg-seatrush, name "
+        ("Portal: <b>Azure Database for PostgreSQL flexible servers</b> &gt; <b>Create</b>. <b>rg-seatrush-landingzone</b>, name "
          "<b>psql-seatrush-&lt;sfx&gt;</b>, South India, version <b>16</b>, workload type <b>Development</b>.", ""),
         ("<b>Configure server</b>: Burstable, <b>Standard_B1ms</b>, 32 GiB storage, storage autogrow off, "
          "High availability <b>off</b>, backup 7 days.", "The smallest useful size. HA would double the cost."),
@@ -262,7 +295,7 @@ def phase7():
           "what a queue gives you (buffering, retries, dead-lettering) and how to switch off key-based access so only "
           "Entra identities can use it.")
     steps("7.1 Create the namespace", [
-        ("Portal: <b>Service Bus</b> &gt; <b>Create</b>. rg-seatrush, namespace <b>sb-seatrush-&lt;sfx&gt;</b>, "
+        ("Portal: <b>Service Bus</b> &gt; <b>Create</b>. <b>rg-seatrush-landingzone</b>, namespace <b>sb-seatrush-&lt;sfx&gt;</b>, "
          "South India, pricing tier <b>Standard</b>.", "Basic has no topics and fewer features; Standard is the usual "
          "choice. Premium (VNet isolation) costs far more."),
         ("After creation: <b>Settings</b> &gt; <b>Local Authentication</b> &gt; <b>Disabled</b> &gt; Save.",
@@ -290,7 +323,7 @@ def phase8():
           "20 minutes. A few rupees.",
           "the RBAC permission model (who may read secrets is an Azure role) and the vault firewall.")
     steps("8.1 Create the vault", [
-        ("Portal: <b>Key vaults</b> &gt; <b>Create</b>. rg-seatrush, name <b>kv-seatrush-&lt;sfx&gt;</b>, South India, "
+        ("Portal: <b>Key vaults</b> &gt; <b>Create</b>. <b>rg-seatrush-landingzone</b>, name <b>kv-seatrush-&lt;sfx&gt;</b>, South India, "
          "Standard. Soft-delete <b>7 days</b>. Purge protection: <b>Disable</b>.",
          "With purge protection on, a deleted vault's name stays blocked for the whole retention period (you met this with "
          "ShopNotes). For a lab, off is fine; in production you would turn it on."),
@@ -324,10 +357,10 @@ def phase9():
           "the Kubernetes cluster, with Entra sign-in, Azure RBAC, workload identity, the Key Vault driver, KEDA, the "
           "NGINX ingress and the cluster autoscaler.",
           "45 minutes. The biggest cost: roughly 15-20 rupees an hour while running.",
-          "what each cluster setting does, by choosing it yourself in the create wizard. Phase 21 writes the same settings "
+          "what each cluster setting does, by choosing it yourself in the create wizard. The cluster goes in rg-seatrush-landingzone; its nodes join snet-aks in rg-seatrush-shared. Phase 21 writes the same settings "
           "in Terraform.")
     steps("9.1 The cluster identity", [
-        ("<b>Managed Identities</b> &gt; <b>Create</b>: rg-seatrush, South India, name <b>id-aks-seatrush</b>.",
+        ("<b>Managed Identities</b> &gt; <b>Create</b>: <b>rg-seatrush-landingzone</b>, South India, name <b>id-aks-seatrush</b>.",
          "The identity AKS uses to manage Azure resources for you."),
         ("<b>Virtual networks</b> &gt; vnet-seatrush &gt; <b>Subnets</b> &gt; snet-aks &gt; <b>Manage users</b> (or the "
          "VNet's <b>Access control (IAM)</b>) &gt; add <b>Network Contributor</b> to id-aks-seatrush.",
@@ -338,7 +371,7 @@ def phase9():
          "on afterwards.")
     p("Portal: <b>Kubernetes services</b> &gt; <b>Create</b> &gt; <b>Kubernetes cluster</b> (choose AKS Standard, not Automatic).")
     table([["Tab", "Set", "What it does"],
-           ["Basics", "rg-seatrush, name aks-seatrush, South India, preset Dev/Test, pricing tier Free",
+           ["Basics", "<b>rg-seatrush-landingzone</b>, name aks-seatrush, South India, preset Dev/Test, pricing tier Free",
             "Free tier has no uptime SLA; fine for a lab."],
            ["Basics / Security", "Authentication: <b>Microsoft Entra ID authentication with Azure RBAC</b>",
             "Sign in with Entra ID; Kubernetes permissions are Azure roles."],
@@ -373,7 +406,7 @@ kubelogin convert-kubeconfig -l azurecli
 kubectl get nodes -o wide
 """)
     steps("9.5 Look at what AKS made", [
-        ("Open <b>MC_rg-seatrush_aks-seatrush_southindia</b>.",
+        ("Open <b>MC_rg-seatrush-landingzone_aks-seatrush_southindia</b>.",
          "Node VM scale set, disks, load balancer, public IP. Look, but never change it by hand."),
         ("Cluster &gt; <b>Services and ingresses</b> &gt; service <b>nginx</b> (namespace app-routing-system): note the "
          "<b>External IP</b>.", "The sites will be http://dev.&lt;IP&gt;.nip.io and http://prod.&lt;IP&gt;.nip.io."),

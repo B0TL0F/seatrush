@@ -1,6 +1,6 @@
 # Where the build is
 
-**Current phase: 3 (Resource group and network)**, not finished yet.
+**Current phase: 3 (Resource groups, policy and network)**, not finished yet.
 
 | Value | Yours |
 |---|---|

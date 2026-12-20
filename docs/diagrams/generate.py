@@ -34,8 +34,9 @@ PHASES = {
          "You are a member of admins"],
         "Permissions go to groups, never to people: joining or leaving a team is one membership change.",
         "az ad group member list shows the right members."),
-    3: ("Resource group and network",
-        ["Resource group rg-seatrush (South India)",
+    3: ("Resource groups, policy and network",
+        ["rg-seatrush-shared, rg-seatrush-landingzone, rg-seatrush-sandbox",
+         "Azure Policy: allowed locations = South India",
          "vnet-seatrush 10.30.0.0/16",
          "snet-aks 10.30.0.0/22 with the Microsoft.KeyVault service endpoint",
          "snet-pg 10.30.4.0/28 delegated to PostgreSQL"],
@@ -140,7 +141,7 @@ PHASES = {
          "Running a system is most of the work. These are the tasks you will do every week in a job.",
          "Rollback and rotation both end with the site working."),
     20: ("Clean up",
-         ["Delete rg-seatrush (AKS removes MC_ itself)",
+         ["Delete the landing zone, shared and sandbox groups (AKS removes MC_ itself)",
           "Purge the Key Vault and Log Analytics names",
           "Delete groups, test user, app registration; revoke the Gmail app password"],
          "Know exactly what you created, so you can remove it and stop every cost.",
@@ -169,11 +170,11 @@ def link(id, s, t, label, phase, color, also=(), dashed=False, **kw):
 
 # containers (outer first)
 el("sub", "box", 420, 50, 1890, 1125, "<b>Azure subscription</b> (Owner) &#183; region South India", 1, stroke="#0078D4", fill="#F7FBFF")
-el("rg", "box", 435, 80, 1860, 1085, "<b>rg-seatrush</b> &#183; tags app=seatrush", 3, stroke="#5C6B80", fill="#FFFFFF", dashed=True)
-el("vnet", "box", 450, 110, 1150, 1045, "<b>vnet-seatrush</b> 10.30.0.0/16", 3, stroke=GREEN, fill="#F4FBF6")
+el("rg", "box", 435, 80, 1860, 1085, "<b>Resource groups</b>: <b>rg-seatrush-shared</b> (network, registry, logs) &#183; <b>rg-seatrush-landingzone</b> (AKS, PostgreSQL, Service Bus, Key Vault, identities) &#183; rg-seatrush-sandbox &#183; Policy: South India only", 3, stroke="#5C6B80", fill="#FFFFFF", dashed=True)
+el("vnet", "box", 450, 110, 1150, 1045, "<b>vnet-seatrush</b> 10.30.0.0/16 &#183; rg-seatrush-shared", 3, stroke=GREEN, fill="#F4FBF6")
 el("snetaks", "box", 465, 140, 1120, 820, "<b>snet-aks</b> 10.30.0.0/22 &#183; service endpoint Microsoft.KeyVault", 3, stroke=GREEN, fill="#FFFFFF", dashed=True)
 el("aks", "box", 480, 170, 1090, 778,
-   "<b>AKS aks-seatrush</b> &#183; D2als_v6 nodes, cluster autoscaler 2-3 &#183; CNI Overlay &#183; Entra ID + Azure RBAC &#183; local accounts off &#183; OIDC + workload identity",
+   "<b>AKS aks-seatrush</b> (landing zone) &#183; D2als_v6 nodes, cluster autoscaler 2-3 &#183; CNI Overlay &#183; Entra ID + Azure RBAC &#183; local accounts off &#183; OIDC + workload identity",
    9, stroke=K8S, fill="#F3F7FF")
 el("nsar", "box", 495, 205, 260, 130, "namespace <b>app-routing-system</b>", 9, stroke=K8S, fill="#FFFFFF", dashed=True)
 el("nsks", "box", 495, 345, 260, 215, "namespace <b>kube-system</b> (AKS add-ons)", 9, stroke=K8S, fill="#FFFFFF", dashed=True)
@@ -238,14 +239,14 @@ el("prodnote", "text", 820, 850, 720, 70,
 
 # database
 el("psql", "icon", 485, 1012, 56, 56,
-   "<b>PostgreSQL psql-seatrush-&lt;sfx&gt;</b> &#183; B1ms &#183; v16<br>private IP 10.30.4.4, no public access<br>databases seatrush_dev, seatrush_prod",
+   "<b>PostgreSQL psql-seatrush-&lt;sfx&gt;</b> (landing zone) &#183; B1ms &#183; v16<br>private IP 10.30.4.4, no public access<br>databases seatrush_dev, seatrush_prod",
    6, img="databases/Azure_Database_PostgreSQL_Server.svg", lw=420, also=(19,))
 el("pdns", "icon", 493, 1088, 40, 40, "private DNS zone: server name &#8594; 10.30.4.4", 6, img="networking/DNS_Zones.svg", lw=420)
 
 # right column: Azure services outside the VNet
 R = 1640
 RW = 590
-el("acr", "icon", R, 120, 52, 52, "<b>Container registry acrseatrush&lt;sfx&gt;</b> &#183; Basic &#183; admin user off<br>images seatrush-web, -event-api, -booking-api, ...",
+el("acr", "icon", R, 120, 52, 52, "<b>Container registry acrseatrush&lt;sfx&gt;</b> (shared) &#183; Basic &#183; admin user off<br>images seatrush-web, -event-api, -booking-api, ...",
    5, img="containers/Container_Registries.svg", lw=RW, also=(16,))
 el("sb", "icon", R, 240, 52, 52, "<b>Service Bus sb-seatrush-&lt;sfx&gt;</b> (Standard)<br>queues <b>payments-dev/-prod</b>, <b>tickets-dev/-prod</b> &#183; 5 tries, then dead-letter<br>key (SAS) auth disabled: Entra only",
    7, img="integration/Service_Bus.svg", lw=RW, also=(16, 17, 18))
@@ -256,10 +257,11 @@ el("mi", "icon", R, 500, 52, 52, "<b>Managed identities</b> id-seatrush-dev, id-
 el("kedaid", "icon", R, 610, 52, 52, "<b>id-seatrush-keda</b><br>Service Bus Data Owner (reads queue length)", 17, img="identity/Managed_Identities.svg", lw=RW)
 el("aksid", "icon", R, 720, 52, 52, "<b>id-aks-seatrush</b> (cluster identity)<br>kubelet identity &#8594; AcrPull on the registry", 9,
    img="identity/Managed_Identities.svg", lw=RW)
-el("log", "icon", R, 830, 52, 52, "<b>Log Analytics log-seatrush-&lt;sfx&gt;</b><br>30 days &#183; 1 GB/day cap &#183; KQL", 4,
+el("log", "icon", R, 830, 52, 52, "<b>Log Analytics log-seatrush-&lt;sfx&gt;</b> (shared)<br>30 days &#183; 1 GB/day cap &#183; KQL", 4,
    img="analytics/Log_Analytics_Workspaces.svg", lw=RW, also=(19,))
-el("mc", "icon", R, 940, 52, 52, "<b>MC_rg-seatrush_aks-seatrush_southindia</b><br>created by AKS: node VMs, load balancer, public IP", 9,
+el("mc", "icon", R, 940, 52, 52, "<b>MC_rg-seatrush-landingzone_aks-seatrush_southindia</b><br>created by AKS: node VMs, load balancer, public IP", 9,
    img="general/Resource_Groups.svg", lw=RW)
+el("lzbox", "box", 1625, 226, 670, 572, "<b>rg-seatrush-landingzone</b> (with AKS and PostgreSQL)", 3, stroke="#E8590C", fill="none", dashed=True, valign="bottom")
 el("cost", "text", R, 1050, 640, 90,
    "<b>Cost while running</b> (approx.): AKS nodes the most, PostgreSQL ~1,100 &#8377;/month, Service Bus Standard ~800 &#8377;/month, "
    "registry and logs small. Stop AKS and PostgreSQL when idle.", 6)
@@ -300,7 +302,8 @@ def cell_style(e, state):
     if k == "box":
         dash = "dashed=1;dashPattern=6 4;" if e.get("dashed") else ""
         return (f"rounded=1;arcSize=2;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;"
-                f"fontSize=12;strokeWidth=1.5;strokeColor={e['stroke']};fillColor={e['fill']};{dash}{fade}")
+                f"fontSize=12;strokeWidth=1.5;strokeColor={e['stroke']};fillColor={e['fill']};{dash}{fade}"
+                + ("verticalAlign=bottom;align=right;spacingRight=8;spacingBottom=2;" if e.get("valign") == "bottom" else ""))
     if k == "text":
         return f"text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;{fade}"
     if k == "icon":

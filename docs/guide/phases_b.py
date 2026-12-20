@@ -69,7 +69,7 @@ def phase11():
         "service account\". The Azure SDK in the pod swaps the token for an Azure token. Nothing is stored, nothing expires "
         "in a way you must rotate.")
     steps("11.1 Create the identities", [
-        ("Portal: <b>Managed Identities</b> &gt; <b>Create</b>: <b>id-seatrush-dev</b> in rg-seatrush, South India. "
+        ("Portal: <b>Managed Identities</b> &gt; <b>Create</b>: <b>id-seatrush-dev</b> in rg-seatrush-landingzone, South India. "
          "Then <b>id-seatrush-prod</b>.", "One identity per environment, so dev can never act as prod."),
     ])
     steps("11.2 Add the federated credentials", [
@@ -374,14 +374,17 @@ def phase20():
           "remove everything and stop every cost.", "20 minutes. Stops all cost.",
           "to know exactly what you created, so you can remove it completely.")
     steps("Delete in the portal", [
-        ("Resource groups &gt; rg-seatrush &gt; <b>Delete resource group</b>.", "Removes everything, including AKS's MC_ group."),
+        ("Resource groups &gt; <b>rg-seatrush-landingzone</b> &gt; <b>Delete resource group</b>. Then "
+         "<b>rg-seatrush-shared</b> and <b>rg-seatrush-sandbox</b>.", "Landing zone first: it uses the shared network. "
+         "AKS removes its MC_ group itself."),
+        ("Policy &gt; Assignments: delete the two Allowed locations assignments.", ""),
         ("Key vaults &gt; <b>Manage deleted vaults</b> &gt; purge kv-seatrush.", "Frees the name."),
         ("Entra ID &gt; App registrations &gt; delete app-seatrush-github.", ""),
         ("Entra ID &gt; Groups and Users &gt; delete the three groups and seatrush.dev.", ""),
     ])
     p("Also: revoke the Gmail app password, delete the budget if you no longer want it, and keep the GitHub repository "
       "(it is your portfolio).")
-    checks([("Portal &gt; Resource groups", "no rg-seatrush and no MC_rg-seatrush..."),
+    checks([("Portal &gt; Resource groups", "no rg-seatrush-... groups and no MC_ group"),
             ("Cost Management, next day", "no new SeatRush costs")])
     done("nothing SeatRush is left in Azure.")
 
