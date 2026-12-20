@@ -9,6 +9,8 @@ import phases  # noqa: E402
 
 OUT = os.path.join(DOCS, "SeatRush Azure Setup Guide.pdf")
 
+CURRENT_PHASE = 1  # the guide holds phases 1..this one; raise it when a phase is done
+
 PHASES = [
     (1, "Prepare your PC and subscription", "Free"),
     (2, "Entra ID: groups and a test user", "Free"),
@@ -192,7 +194,7 @@ def main():
     decisions()
     costs_and_roadmap()
     names()
-    for n in range(1, 22):
+    for n in range(1, CURRENT_PHASE + 1):
         getattr(phases, f"phase{n}")()
     lib.build(OUT)
     print("wrote", OUT)
