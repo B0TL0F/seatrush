@@ -4,7 +4,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt
+# pip, setuptools and wheel are only needed to install; removing them shrinks the attack surface
+RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt \
+    && pip uninstall -y pip setuptools wheel
 ARG SERVICE
 COPY common ./common
 COPY ${SERVICE}/main.py ./main.py

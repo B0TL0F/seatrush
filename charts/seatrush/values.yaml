@@ -1,0 +1,81 @@
+# Defaults shared by dev and prod. values-dev.yaml / values-prod.yaml override what differs.
+# The release workflow rewrites image.tag in those two files; nothing else is changed by a pipeline.
+env: dev
+imageRegistry: acrseatrushsm26.azurecr.io
+image:
+  tag: latest
+
+tenantId: 81e637e6-1f6b-4160-97fa-42020a4721ba     # not a secret
+
+# The Azure identity this namespace's pods use (workload identity, Phase 11)
+workloadIdentity:
+  clientId: ""
+
+keyVault:
+  name: kv-seatrush-sm26
+  secretName: db-password
+
+database:
+  host: psql-seatrush-sm26.postgres.database.azure.com
+  name: seatrush_dev
+  user: seatrushadmin
+  sslmode: require
+
+serviceBus:
+  namespace: sb-seatrush-sm26.servicebus.windows.net
+  shortName: sb-seatrush-sm26        # KEDA wants the name without the domain
+  queueSuffix: "-dev"
+
+ingress:
+  enabled: true
+  className: webapprouting.kubernetes.azure.com
+  host: ""                           # dev.<ingress IP>.nip.io
+
+# ServiceMonitors and alert rules need kube-prometheus-stack (Phase 14)
+monitoring:
+  enabled: true
+
+# KEDA scales payment-worker on queue length (Phase 17). Never add an HPA for it.
+keda:
+  enabled: false                     # switched on in Phase 17, together with identityClientId
+  identityClientId: ""               # client ID of id-seatrush-keda
+  messageCount: 5                    # one worker per 5 waiting messages
+
+podSecurity:
+  runAsUser: 10001
+
+services:
+  event-api:
+    type: api
+    port: 8000
+    min: 1
+    max: 4
+    hpa: true
+    resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 500m, memory: 256Mi}}
+  booking-api:
+    type: api
+    port: 8000
+    min: 1
+    max: 6
+    hpa: true
+    resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 500m, memory: 256Mi}}
+  payment-worker:
+    type: worker
+    port: 9000
+    min: 1
+    max: 8
+    keda: true
+    resources: {requests: {cpu: 50m, memory: 96Mi}, limits: {cpu: 300m, memory: 192Mi}}
+  ticket-worker:
+    type: worker
+    port: 9000
+    min: 1
+    resources: {requests: {cpu: 50m, memory: 96Mi}, limits: {cpu: 300m, memory: 192Mi}}
+  web:
+    type: web
+    port: 8080
+    min: 1
+    resources: {requests: {cpu: 25m, memory: 32Mi}, limits: {cpu: 200m, memory: 64Mi}}
+
+hpa:
+  cpuUtilization: 70

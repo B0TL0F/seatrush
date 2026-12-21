@@ -1,0 +1,18 @@
+{{- range $name, $svc := .Values.services }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: {{ $name }}
+    seatrush/scrape: {{ $svc.type }}
+    {{- include "seatrush.labels" $ | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: {{ $name }}
+  ports:
+    - name: {{ if eq $svc.type "worker" }}metrics{{ else }}http{{ end }}
+      port: {{ $svc.port }}
+      targetPort: {{ if eq $svc.type "worker" }}metrics{{ else }}http{{ end }}
+{{- end }}

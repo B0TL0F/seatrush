@@ -106,10 +106,10 @@ def phase12():
           "40 minutes. Free.",
           "the difference between an <b>app registration</b> (the definition of an application) and its <b>service "
           "principal</b> (the thing in your tenant that gets roles), and how GitHub's OIDC token replaces a client secret.")
-    box("<b>Before this phase</b> Claude adds the delivery files to the seatrush folder: the Helm chart "
-        "(charts/seatrush with values-dev.yaml and values-prod.yaml), the workflows (.github/workflows/ci.yml and "
-        "release.yml), the Argo CD applications (deploy/argocd) and the monitoring settings (deploy/monitoring). "
-        "Your names, client IDs and ingress IP go into the values files.", "#FFF6DB", "#D9A520")
+    box("<b>Already in the repository</b> The delivery files: the Helm chart (charts/seatrush with values-dev.yaml and "
+        "values-prod.yaml), the workflows (.github/workflows/ci.yml and release.yml), the Argo CD applications "
+        "(deploy/argocd) and the monitoring settings (deploy/monitoring). Your names, client IDs and ingress IP are "
+        "already in the values files.", "#FFF6DB", "#D9A520")
     steps("12.1 Make the repository ready", [
         ("The repository <b>seatrush</b> already exists. Pull the latest: <font face='Courier'>git pull</font>.", ""),
         ("GitHub &gt; repository &gt; <b>Settings</b> &gt; <b>General</b> &gt; Danger Zone &gt; <b>Change visibility</b> &gt; "
@@ -132,12 +132,12 @@ def phase12():
         ("Repository &gt; <b>Settings</b> &gt; <b>Secrets and variables</b> &gt; <b>Actions</b> &gt; <b>Variables</b>: "
          "AZURE_CLIENT_ID (the app's client ID), AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, ACR_NAME.",
          "Variables, not secrets: none of these values lets anyone in by itself."),
-        ("<b>Settings</b> &gt; <b>Environments</b>: create <b>dev</b>. Create <b>production</b> with <b>Required "
+        ("<b>Settings</b> &gt; <b>Environments</b>: create <b>dev</b>. Create <b>prod</b> with <b>Required "
          "reviewers</b> = you.", "The prod promotion job waits for your approval."),
         ("<b>Settings</b> &gt; <b>Actions</b> &gt; <b>General</b> &gt; Workflow permissions: <b>Read and write</b>.",
          "The release workflow commits the new image tag to the values files."),
     ])
-    checks([("Open a pull request with any small change", "the ci workflow runs tests, Gitleaks, Trivy and chart lint and passes"),
+    checks([("Open a pull request with any small change", "the ci workflow runs tests, Gitleaks, chart lint and the Trivy image scans, and passes"),
             ("App registration &gt; Certificates &amp; secrets &gt; Federated credentials",
              "repo:&lt;you&gt;/seatrush:ref:refs/heads/main")])
     say("GitHub Actions authenticates to Azure with OIDC federation, holds only AcrPush, and never has cluster credentials.")
@@ -187,7 +187,8 @@ def phase14():
         ("Give it <b>Key Vault Secrets User</b> on the secrets <b>grafana-admin-password</b> (and later "
          "<b>smtp-password</b>, also federated for <b>kube-prometheus-stack-alertmanager</b>).",
          "Grafana and Alertmanager read only their own secrets."),
-        ("Put its client ID in <font face='Courier'>deploy/monitoring/values.yaml</font>, commit and push.", ""),
+        ("Replace <b>CLIENT_ID</b> with its client ID in <font face='Courier'>deploy/monitoring/values.yaml</font> and "
+         "<font face='Courier'>secretproviderclass.yaml</font>, commit and push.", ""),
     ])
     code("""
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts && helm repo update
@@ -227,9 +228,12 @@ def phase15():
            ["SeatRushPaymentFailures", "more than 20% of payments fail for 10 minutes"],
            ["SeatRushPaymentsStuck", "bookings_stuck_paying &gt; 0 for 5 minutes (workers not taking payments)"]], [.35, .65])
     steps("15.3 Alertmanager email", [
-        ("Set your Gmail address in <font face='Courier'>deploy/monitoring/values.yaml</font> (alertmanager section), "
-         "commit, then <font face='Courier'>helm upgrade kube-prometheus-stack prometheus-community/kube-prometheus-stack "
-         "-n monitoring -f deploy/monitoring/values.yaml</font>.",
+        ("Copy <font face='Courier'>deploy/monitoring/values-alerts.yaml.example</font> to <b>values-alerts.yaml</b> and replace "
+         "YOU@gmail.com (3 places) and CLIENT_ID. Replace CLIENT_ID in alertmanager-secretproviderclass.yaml too.",
+         "values-alerts.yaml is ignored by Git, so your address never reaches GitHub."),
+        ("<font face='Courier'>kubectl apply -f deploy/monitoring/alertmanager-secretproviderclass.yaml</font>, then "
+         "<font face='Courier'>helm upgrade kube-prometheus-stack prometheus-community/kube-prometheus-stack "
+         "-n monitoring -f deploy/monitoring/values.yaml -f deploy/monitoring/values-alerts.yaml</font>.",
          "Alertmanager sends through smtp.gmail.com:587. Its password file comes from Key Vault."),
     ])
     steps("15.4 Azure Monitor alert for dead letters", [
@@ -251,14 +255,14 @@ def phase16():
           "40 minutes. Free.",
           "the whole delivery path: <b>build once, promote the same image</b>.")
     table([["Step", "What happens"],
-           ["1. You push to main", "release.yml starts."],
+           ["1. You run the workflow", "release.yml starts."],
            ["2. test and scan", "Unit tests, Gitleaks, Trivy image scan. A failure stops the release."],
            ["3. build", "Logs in to Azure with OIDC, builds the 5 images once, tags them with the commit SHA, pushes to ACR."],
            ["4. dev", "Writes the tag into values-dev.yaml and commits. Argo CD deploys seatrush-dev."],
            ["5. production", "Waits for your approval in GitHub, then writes the same tag into values-prod.yaml. "
                              "Argo CD deploys seatrush-prod."]], [.22, .78])
     steps("16.1 Release", [
-        ("Push any commit to main, or Actions &gt; release &gt; <b>Run workflow</b>.", ""),
+        ("GitHub &gt; <b>Actions</b> &gt; <b>release</b> &gt; <b>Run workflow</b> (branch main).", "The release is started by you, on purpose."),
         ("Watch Actions. When it reaches <b>production</b>, click <b>Review deployments</b> &gt; <b>Approve</b>.",
          "This is the change-approval gate."),
         ("Watch Argo CD until both apps are <b>Synced</b> and <b>Healthy</b>.", ""),
@@ -296,8 +300,8 @@ def phase17():
          "right, which only Data Owner has."),
         ("<font face='Courier'>kubectl rollout restart deploy keda-operator -n kube-system</font>",
          "The operator picks up the new identity."),
-        ("Put the client ID in the values files (keda.identityId), commit and push.", "Argo CD adds the TriggerAuthentication "
-         "and ScaledObject, and the HPAs."),
+        ("In values-dev.yaml and values-prod.yaml set <b>keda.enabled: true</b> and <b>keda.identityClientId</b> to its client "
+         "ID, commit and push.", "Argo CD adds the TriggerAuthentication and the ScaledObject."),
     ])
     steps("17.2 Run the rush", [
         ("In one terminal: <font face='Courier'>kubectl get hpa,scaledobject,pods -n seatrush-dev -w</font>", ""),

@@ -4,3 +4,6 @@ __pycache__/
 .venv/
 .env
 seatrush.env
+
+# Phase 15 alert settings contain your email address
+deploy/monitoring/values-alerts.yaml

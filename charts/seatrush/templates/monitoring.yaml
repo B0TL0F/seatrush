@@ -1,0 +1,60 @@
+{{- if .Values.monitoring.enabled }}
+{{- range $kind := list "api" "worker" }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: seatrush-{{ $kind }}s
+  labels:
+    release: kube-prometheus-stack
+    {{- include "seatrush.labels" $ | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      seatrush/scrape: {{ $kind }}
+  endpoints:
+    - port: {{ if eq $kind "worker" }}metrics{{ else }}http{{ end }}
+      path: /metrics
+      interval: 30s
+{{- end }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: seatrush
+  labels:
+    release: kube-prometheus-stack
+    {{- include "seatrush.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: seatrush
+      rules:
+        - alert: SeatRushPodNotReady
+          expr: kube_pod_status_ready{namespace="{{ .Release.Namespace }}", condition="true"} == 0
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "Pod {{ "{{ $labels.pod }}" }} in {{ .Release.Namespace }} is not ready"
+        - alert: SeatRushHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}", status=~"5.."}[5m]))
+              / sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}"}[5m])) > 0.05
+          for: 5m
+          labels: {severity: critical}
+          annotations:
+            summary: "More than 5% of requests fail in {{ .Release.Namespace }}"
+        - alert: SeatRushPaymentFailures
+          expr: |
+            sum(rate(payments_total{namespace="{{ .Release.Namespace }}", result="failed"}[10m]))
+              / sum(rate(payments_total{namespace="{{ .Release.Namespace }}"}[10m])) > 0.2
+          for: 10m
+          labels: {severity: critical}
+          annotations:
+            summary: "More than 20% of payments fail in {{ .Release.Namespace }}"
+        - alert: SeatRushPaymentsStuck
+          expr: max(bookings_stuck_paying{namespace="{{ .Release.Namespace }}"}) > 0
+          for: 5m
+          labels: {severity: critical}
+          annotations:
+            summary: "Bookings wait for payment in {{ .Release.Namespace }}: are the payment workers running?"
+{{- end }}

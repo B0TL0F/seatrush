@@ -1,0 +1,22 @@
+{{- if .Values.ingress.enabled }}
+# One public address. The web pod's nginx sends /api/... to the two APIs.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: seatrush
+  labels:
+    {{- include "seatrush.labels" . | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ required "ingress.host is required" .Values.ingress.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  name: http
+{{- end }}
