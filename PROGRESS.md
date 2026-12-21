@@ -1,6 +1,6 @@
 # Where the build is
 
-**Current phase: 12 (GitHub repo and pipeline identity)**
+**Current phase: 12 (GitHub repo and pipeline identity)**, portal steps done and checked (app registration, AcrPush, GitHub variables, environments). Still to do: Claude writes the Helm chart, workflows, Argo CD and monitoring files, then the pull-request check must pass.
 
 | Value | Yours |
 |---|---|
