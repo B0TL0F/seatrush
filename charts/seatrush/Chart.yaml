@@ -1,0 +1,6 @@
+apiVersion: v2
+name: seatrush
+description: SeatRush ticket booking - 4 Python services and a web front end
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

@@ -1,0 +1,42 @@
+# Phase 15. Copy to values-alerts.yaml (it is gitignored: your email address stays out of Git), replace
+# YOU@gmail.com and CLIENT_ID, then add:  -f deploy/monitoring/values-alerts.yaml  to the helm command.
+alertmanager:
+  serviceAccount:
+    create: true
+    name: kube-prometheus-stack-alertmanager         # must match the federated credential (Phase 14.1)
+    annotations:
+      azure.workload.identity/client-id: CLIENT_ID
+  alertmanagerSpec:
+    podMetadata:
+      labels:
+        azure.workload.identity/use: "true"
+    volumes:
+      - name: secrets
+        csi:
+          driver: secrets-store.csi.k8s.io
+          readOnly: true
+          volumeAttributes:
+            secretProviderClass: alertmanager-secrets
+    volumeMounts:
+      - {name: secrets, mountPath: /mnt/secrets, readOnly: true}
+  config:
+    global:
+      smtp_smarthost: smtp.gmail.com:587
+      smtp_from: YOU@gmail.com
+      smtp_auth_username: YOU@gmail.com
+      smtp_auth_password_file: /mnt/secrets/smtp-password
+    route:
+      receiver: "null"
+      group_by: [alertname, namespace]
+      routes:
+        - receiver: "null"
+          matchers: ['alertname = "Watchdog"']
+        - receiver: email
+          matchers: ['alertname =~ "SeatRush.*"']
+          repeat_interval: 4h
+    receivers:
+      - name: "null"
+      - name: email
+        email_configs:
+          - to: YOU@gmail.com
+            send_resolved: true

@@ -1,0 +1,26 @@
+{{- range $name, $svc := .Values.services }}
+{{- if $svc.hpa }}
+---
+# CPU autoscaling for the APIs. payment-worker is scaled by KEDA instead, never by this.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "seatrush.labels" $ | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $name }}
+  minReplicas: {{ $svc.min }}
+  maxReplicas: {{ $svc.max }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $.Values.hpa.cpuUtilization }}
+{{- end }}
+{{- end }}

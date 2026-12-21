@@ -1,0 +1,97 @@
+# Build once, promote the same image: dev automatically, prod after you approve.
+# This workflow never touches the cluster. It pushes images and changes the image tag in Git;
+# Argo CD sees the change and deploys.
+name: release
+
+on:
+  workflow_dispatch:       # started by hand (Actions > release > Run workflow)
+  # After the first release works you can also release on every merge to main:
+  # push:
+  #   branches: [main]
+  #   paths-ignore: ["docs/**", "*.md", "charts/seatrush/values-*.yaml"]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+    with: {images: false}
+
+  build:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write      # lets the job ask GitHub for an OIDC token (no stored secret)
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        service: [event-api, booking-api, payment-worker, ticket-worker, web]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Build
+        run: |
+          IMAGE=${{ vars.ACR_NAME }}.azurecr.io/seatrush/${{ matrix.service }}:${{ github.sha }}
+          if [ "${{ matrix.service }}" = web ]; then
+            docker build -t "$IMAGE" web
+          else
+            docker build -t "$IMAGE" --build-arg SERVICE=$(echo ${{ matrix.service }} | tr - _) services
+          fi
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Push
+        run: |
+          az acr login --name ${{ vars.ACR_NAME }}
+          docker push "$IMAGE"
+
+  dev:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Point dev at the new image
+        run: |
+          sed -i "s/^  tag: .*/  tag: ${{ github.sha }}/" charts/seatrush/values-dev.yaml
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add charts/seatrush/values-dev.yaml
+          git commit -m "release: dev -> ${{ github.sha }}" || exit 0
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+  prod:
+    needs: dev
+    runs-on: ubuntu-latest
+    environment: prod        # waits here until the required reviewer approves
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Point prod at the same image
+        run: |
+          git pull origin main
+          sed -i "s/^  tag: .*/  tag: ${{ github.sha }}/" charts/seatrush/values-prod.yaml
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add charts/seatrush/values-prod.yaml
+          git commit -m "release: prod -> ${{ github.sha }}" || exit 0
+          git pull --rebase origin main
+          git push origin HEAD:main

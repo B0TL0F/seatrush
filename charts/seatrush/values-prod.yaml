@@ -1,0 +1,20 @@
+env: prod
+image:
+  tag: latest                         # rewritten by the release workflow (after approval)
+workloadIdentity:
+  clientId: bf68f54d-cf83-4dc5-8953-c429cf9b5e1d      # id-seatrush-prod
+database:
+  name: seatrush_prod
+serviceBus:
+  queueSuffix: "-prod"
+ingress:
+  host: prod.20.44.62.153.nip.io
+keda:
+  enabled: false                      # Phase 17: set true and fill in identityClientId (id-seatrush-keda)
+  identityClientId: ""
+services:
+  event-api:      {min: 2, max: 6}
+  booking-api:    {min: 2, max: 8}
+  payment-worker: {min: 2, max: 10}
+  ticket-worker:  {min: 2}
+  web:            {min: 2}

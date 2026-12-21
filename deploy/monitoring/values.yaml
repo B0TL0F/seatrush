@@ -1,0 +1,42 @@
+# kube-prometheus-stack for the lab (small nodes). Install: see Phase 14 of the guide.
+# Release name must be kube-prometheus-stack (the ServiceMonitors in the chart use that label).
+# After you create id-seatrush-monitoring, put its client ID in the two places marked CLIENT_ID.
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false   # pick up ServiceMonitors from every namespace
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    retention: 3d
+    resources:
+      requests: {cpu: 100m, memory: 400Mi}
+      limits: {memory: 900Mi}
+
+grafana:
+  serviceAccount:
+    create: true
+    name: kube-prometheus-stack-grafana              # must match the federated credential (Phase 14.1)
+    annotations:
+      azure.workload.identity/client-id: CLIENT_ID
+  podLabels:
+    azure.workload.identity/use: "true"
+  env:
+    GF_SECURITY_ADMIN_USER: admin
+    GF_SECURITY_ADMIN_PASSWORD: $__file{/mnt/secrets/grafana-admin-password}
+  extraVolumes:
+    - name: secrets
+      csi:
+        driver: secrets-store.csi.k8s.io
+        readOnly: true
+        volumeAttributes:
+          secretProviderClass: grafana-secrets
+  extraVolumeMounts:
+    - {name: secrets, mountPath: /mnt/secrets, readOnly: true}
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {memory: 768Mi}                          # less than this and Grafana restarts in a loop
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: {cpu: 20m, memory: 48Mi}
+      limits: {memory: 128Mi}

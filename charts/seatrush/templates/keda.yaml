@@ -1,0 +1,39 @@
+{{- if .Values.keda.enabled }}
+{{- range $name, $svc := .Values.services }}
+{{- if $svc.keda }}
+---
+# Lets KEDA read the queue length with the id-seatrush-keda workload identity (no connection string).
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: servicebus-auth
+  labels:
+    {{- include "seatrush.labels" $ | nindent 4 }}
+spec:
+  podIdentity:
+    provider: azure-workload
+    identityId: {{ required "keda.identityClientId is required (Phase 17), or set keda.enabled=false" $.Values.keda.identityClientId | quote }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "seatrush.labels" $ | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ $name }}
+  minReplicaCount: {{ $svc.min }}
+  maxReplicaCount: {{ $svc.max }}
+  cooldownPeriod: 300
+  triggers:
+    - type: azure-servicebus
+      authenticationRef:
+        name: servicebus-auth
+      metadata:
+        namespace: {{ $.Values.serviceBus.shortName | quote }}
+        queueName: payments{{ $.Values.serviceBus.queueSuffix }}
+        messageCount: {{ $.Values.keda.messageCount | quote }}
+{{- end }}
+{{- end }}
+{{- end }}

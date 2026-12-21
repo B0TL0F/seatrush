@@ -1,0 +1,14 @@
+env: dev
+image:
+  tag: latest                         # rewritten by the release workflow
+workloadIdentity:
+  clientId: 08570421-20ae-47d7-b650-b5e80a2e7358      # id-seatrush-dev
+database:
+  name: seatrush_dev
+serviceBus:
+  queueSuffix: "-dev"
+ingress:
+  host: dev.20.44.62.153.nip.io
+keda:
+  enabled: false                      # Phase 17: set true and fill in identityClientId (id-seatrush-keda)
+  identityClientId: ""
